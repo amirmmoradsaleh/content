@@ -80,8 +80,9 @@ export default function ChannelModal({
         logoDataUrl,
       });
       onClose();
-    } catch {
-      setError(t.channelSaveError);
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      setError(`${t.channelSaveError}${detail}`);
       setSaving(false);
     }
   };

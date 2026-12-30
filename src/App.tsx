@@ -116,9 +116,10 @@ export default function App() {
         if (migrated && active) {
           await refreshChannelsAndCounts();
         }
-      } catch {
+      } catch (err) {
         if (active) {
-          setStorageError(TRANSLATIONS[readInitialLanguage()].storageAccessError);
+          const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+          setStorageError(`${TRANSLATIONS[readInitialLanguage()].storageAccessError}${detail}`);
         }
       } finally {
         if (active) setLoading(false);

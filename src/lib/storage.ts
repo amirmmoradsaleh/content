@@ -18,15 +18,30 @@ async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
     },
   });
 
+  const contentType = response.headers.get('content-type') || '';
+  const isJson = contentType.includes('application/json');
+
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
-    try {
-      const data = (await response.json()) as { error?: string };
-      if (data.error) message = data.error;
-    } catch {
-      // Ignore invalid JSON error body
+    if (response.status === 413) {
+      throw new Error('Request payload too large (HTTP 413). Check Nginx client_max_body_size.');
     }
-    throw new Error(message);
+    if (isJson) {
+      try {
+        const data = (await response.json()) as { error?: string };
+        if (data.error) throw new Error(data.error);
+      } catch (err) {
+        if (err instanceof Error && err.message && !err.message.startsWith('Unexpected token')) {
+          throw err;
+        }
+      }
+    }
+    throw new Error(`Server error (HTTP ${response.status}). Make sure server.ts is running.`);
+  }
+
+  if (!isJson) {
+    throw new Error(
+      'API returned HTML instead of JSON. Start the backend server (npm start) and proxy /api to it.'
+    );
   }
 
   return (await response.json()) as T;

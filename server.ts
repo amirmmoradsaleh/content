@@ -4,7 +4,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import dotenv from 'dotenv';
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 
 dotenv.config();
 
@@ -153,7 +153,7 @@ const ID_PATTERN = /^[a-zA-Z0-9_-]{1,80}$/;
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const SAFE_FILENAME_PATTERN = /^[a-zA-Z0-9._-]+$/;
 
-const MAX_LOGO_BYTES = 5 * 1024 * 1024;
+const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 const MAX_THUMBNAIL_BYTES = 10 * 1024 * 1024;
 const MAX_SCRIPT_BYTES = 10 * 1024 * 1024;
 
@@ -169,9 +169,11 @@ const ALLOWED_IMAGE_MIMES: Record<string, string> = {
   'image/png': '.png',
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',
+  'image/pjpeg': '.jpg',
   'image/webp': '.webp',
   'image/gif': '.gif',
   'image/avif': '.avif',
+  'image/bmp': '.bmp',
 };
 
 const INLINE_IMAGE_EXTENSIONS = new Map<string, string>([
@@ -181,6 +183,7 @@ const INLINE_IMAGE_EXTENSIONS = new Map<string, string>([
   ['.webp', 'image/webp'],
   ['.gif', 'image/gif'],
   ['.avif', 'image/avif'],
+  ['.bmp', 'image/bmp'],
 ]);
 
 const ALLOWED_SCRIPT_EXTENSIONS = new Set([
@@ -472,7 +475,10 @@ app.post('/api/channels', (req: Request, res: Response) => {
     res.status(201).json({ channel: serializeChannel({ ...row, entry_count: 0 }) });
   } catch (err) {
     console.error('POST /api/channels error:', err);
-    res.status(500).json({ error: 'Failed to create channel.' });
+    const code = (err as { code?: string })?.code;
+    res.status(500).json({
+      error: code ? `Failed to create channel (${code}).` : 'Failed to create channel.',
+    });
   }
 });
 
@@ -763,6 +769,25 @@ app.delete('/api/channels/:channelId/entries/:dateKey', (req: Request, res: Resp
 // Unknown /api routes return JSON 404
 app.use('/api', (_req: Request, res: Response) => {
   res.status(404).json({ error: 'API route not found.' });
+});
+
+// JSON error handler (e.g. body too large or invalid JSON)
+app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (!req.path.startsWith('/api')) {
+    next(err);
+    return;
+  }
+  const typedErr = err as { type?: string; status?: number };
+  if (typedErr?.type === 'entity.too.large' || typedErr?.status === 413) {
+    res.status(413).json({ error: 'Uploaded data is too large (max 30 MB per request).' });
+    return;
+  }
+  if (typedErr?.type === 'entity.parse.failed') {
+    res.status(400).json({ error: 'Invalid JSON request body.' });
+    return;
+  }
+  console.error('API error:', err);
+  res.status(500).json({ error: 'Internal server error.' });
 });
 
 async function startServer() {

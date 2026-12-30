@@ -308,8 +308,9 @@ export default function DayEditor({
         tags: mergedTags,
         updatedAt: Date.now(),
       });
-    } catch {
-      setError(t.entrySaveError);
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      setError(`${t.entrySaveError}${detail}`);
     } finally {
       setSaving(false);
     }
@@ -319,8 +320,9 @@ export default function DayEditor({
     setSaving(true);
     try {
       await onDelete(dateKey);
-    } catch {
-      setError(t.entryDeleteError);
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      setError(`${t.entryDeleteError}${detail}`);
       setSaving(false);
     }
   };
