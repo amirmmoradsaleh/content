@@ -1,0 +1,6 @@
+{
+  "name": "تقویم محتوای یوتیوب",
+  "description": "مدیریت ساده کانال‌های یوتیوب و برنامه‌ریزی تقویم محتوایی میلادی با ذخیره متن ویدیو، تامنیل، تایتل، دیسکریپشن و تگ‌ها.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
