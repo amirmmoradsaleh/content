@@ -356,7 +356,7 @@ export default function DayEditor({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           <input
             ref={scriptInputRef}
             type="file"
@@ -370,7 +370,7 @@ export default function DayEditor({
           <button
             type="button"
             onClick={() => scriptInputRef.current?.click()}
-            className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-800 transition-colors hover:bg-neutral-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-800 transition-colors hover:bg-neutral-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800 sm:h-10 sm:flex-none"
           >
             <Upload className="h-4 w-4" />
             {t.uploadScript}
@@ -378,7 +378,7 @@ export default function DayEditor({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-red-600 px-5 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-60"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-red-600 px-5 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-60 sm:h-10 sm:flex-none"
           >
             <Save className="h-4 w-4" />
             {saving ? t.saving : t.save}

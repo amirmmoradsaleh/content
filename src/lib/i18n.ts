@@ -56,6 +56,8 @@ export interface Translations {
   untitled: string;
   scriptAttached: string;
   addContent: string;
+  scheduledThisMonth: string;
+  tapDayToAdd: string;
   // Day Editor
   backToCalendar: string;
   uploadScript: string;
@@ -161,6 +163,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     untitled: 'Untitled',
     scriptAttached: 'Script attached',
     addContent: 'Add content',
+    scheduledThisMonth: 'Scheduled this month',
+    tapDayToAdd: 'Tap any day above to add a video.',
     backToCalendar: 'Back to Calendar',
     uploadScript: 'Upload Script',
     save: 'Save',
@@ -263,6 +267,8 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     untitled: 'بدون تایتل',
     scriptAttached: 'متن پیوست‌شده',
     addContent: 'افزودن محتوا',
+    scheduledThisMonth: 'ویدیوهای این ماه',
+    tapDayToAdd: 'برای افزودن ویدیو، روی هر روز بالا بزنید.',
     backToCalendar: 'بازگشت به تقویم',
     uploadScript: 'آپلود متن ویدیو',
     save: 'ذخیره',

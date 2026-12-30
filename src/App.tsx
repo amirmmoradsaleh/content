@@ -257,25 +257,31 @@ export default function App() {
     <div className="min-h-screen bg-[#F8F9FA] text-neutral-900 transition-colors dark:bg-[#0B0F17] dark:text-slate-100">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/90">
-        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-4 sm:gap-8 sm:px-6">
-          <nav className="flex min-w-0 items-center gap-2 text-sm" aria-label={t.breadcrumbAria}>
+        <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-2 px-3 sm:gap-8 sm:px-6">
+          <nav
+            className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-sm"
+            aria-label={t.breadcrumbAria}
+          >
             <button
               type="button"
               onClick={() => setView({ kind: 'home' })}
-              className="shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-neutral-900 transition-colors hover:text-red-600 dark:text-slate-100 dark:hover:text-red-400"
+              className="block min-w-0 max-w-full truncate whitespace-nowrap text-start text-sm font-bold tracking-tight text-neutral-900 transition-colors hover:text-red-600 dark:text-slate-100 dark:hover:text-red-400 sm:shrink-0 sm:text-base"
             >
-              {t.appTitle}
+              <span className="sm:hidden">
+                {lang === 'fa' ? 'تقویم یوتیوب' : 'YT Calendar'}
+              </span>
+              <span className="hidden sm:inline">{t.appTitle}</span>
             </button>
 
             {activeChannel && (
               <>
-                <span className="text-neutral-300 dark:text-slate-600" aria-hidden="true">
+                <span className="hidden text-neutral-300 dark:text-slate-600 sm:inline" aria-hidden="true">
                   /
                 </span>
                 <button
                   type="button"
                   onClick={() => setView({ kind: 'calendar', channelId: activeChannel.id })}
-                  className={`truncate whitespace-nowrap text-sm font-medium transition-colors ${
+                  className={`hidden truncate whitespace-nowrap text-sm font-medium transition-colors sm:inline ${
                     view.kind === 'calendar'
                       ? 'text-neutral-900 dark:text-slate-100'
                       : 'text-neutral-500 hover:text-neutral-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -289,11 +295,11 @@ export default function App() {
 
             {view.kind === 'editor' && (
               <>
-                <span className="text-neutral-300 dark:text-slate-600" aria-hidden="true">
+                <span className="hidden text-neutral-300 dark:text-slate-600 sm:inline" aria-hidden="true">
                   /
                 </span>
                 <span
-                  className="font-latin shrink-0 whitespace-nowrap text-sm font-medium text-neutral-900 tabular-nums dark:text-slate-100"
+                  className="font-latin hidden shrink-0 whitespace-nowrap text-sm font-medium text-neutral-900 tabular-nums dark:text-slate-100 sm:inline"
                   dir="ltr"
                 >
                   {view.dateKey}
@@ -302,13 +308,13 @@ export default function App() {
             )}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Language Switch */}
             <button
               type="button"
               onClick={() => setLang((prev) => (prev === 'en' ? 'fa' : 'en'))}
               aria-label={lang === 'en' ? t.switchToPersian : t.switchToEnglish}
-              className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-3 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 sm:px-3"
             >
               {lang === 'en' ? 'فارسی' : 'EN'}
             </button>
@@ -328,7 +334,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleOpenCreateModal}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-red-600 px-4 text-sm font-medium text-white transition-colors hover:bg-red-700"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-medium text-white transition-colors hover:bg-red-700 sm:gap-2 sm:px-4 sm:text-sm"
               >
                 <Plus className="h-4 w-4" />
                 {t.newChannel}
@@ -337,7 +343,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setView({ kind: 'home' })}
-                className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 sm:px-4 sm:text-sm"
               >
                 {t.allChannels}
               </button>

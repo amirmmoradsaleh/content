@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
-import { ChevronLeft, ChevronRight, FileText, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileText, Film, Plus } from 'lucide-react';
 import type { CalendarEntry, Channel } from '../types';
 import {
   GREGORIAN_MONTHS,
   GREGORIAN_WEEKDAYS,
   buildMonthGrid,
+  formatGregorianLong,
 } from '../lib/date';
 import type { Language, Translations } from '../lib/i18n';
 
@@ -43,21 +44,26 @@ export default function CalendarView({
     return map;
   }, [entries]);
 
-  const monthEntryCount = useMemo(() => {
-    let count = 0;
+  const monthEntries = useMemo(() => {
+    const list: Array<{ dateKey: string; day: number; entry: CalendarEntry }> = [];
     for (const cell of cells) {
-      if (cell.isCurrentMonth && entryMap.has(cell.dateKey)) {
-        count += 1;
+      if (!cell.isCurrentMonth) continue;
+      const entry = entryMap.get(cell.dateKey);
+      if (entry) {
+        list.push({ dateKey: cell.dateKey, day: cell.day, entry });
       }
     }
-    return count;
+    return list;
   }, [cells, entryMap]);
 
+  const monthEntryCount = monthEntries.length;
+
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-5 dark:border-slate-800">
+    <section className="space-y-5 sm:space-y-6">
+      {/* Header & Month Controls */}
+      <div className="flex flex-col gap-4 border-b border-neutral-200 pb-4 dark:border-slate-800 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:pb-5">
         <div className="flex items-center gap-3.5">
-          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-neutral-200 bg-neutral-100 dark:border-slate-700 dark:bg-slate-800">
+          <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-neutral-200 bg-neutral-100 dark:border-slate-700 dark:bg-slate-800 sm:h-12 sm:w-12">
             {channel.logoDataUrl ? (
               <img
                 src={channel.logoDataUrl}
@@ -71,9 +77,9 @@ export default function CalendarView({
               </div>
             )}
           </div>
-          <div>
+          <div className="min-w-0">
             <h1
-              className="text-xl font-semibold tracking-tight text-neutral-900 dark:text-slate-100"
+              className="truncate text-lg font-semibold tracking-tight text-neutral-900 dark:text-slate-100 sm:text-xl"
               dir="auto"
             >
               {channel.name}
@@ -90,24 +96,24 @@ export default function CalendarView({
           </div>
         </div>
 
-        <div className="flex items-center gap-2" dir="ltr">
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start" dir="ltr">
           <button
             type="button"
             onClick={onPrevMonth}
-            className="flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:h-10 sm:w-10"
             aria-label={t.prevMonth}
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
 
-          <div className="font-latin min-w-[168px] text-center text-base font-semibold text-neutral-900 tabular-nums dark:text-slate-100">
+          <div className="font-latin flex-1 text-center text-base font-semibold text-neutral-900 tabular-nums dark:text-slate-100 sm:min-w-[168px] sm:flex-none">
             {GREGORIAN_MONTHS[month]} {year}
           </div>
 
           <button
             type="button"
             onClick={onNextMonth}
-            className="flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:h-10 sm:w-10"
             aria-label={t.nextMonth}
           >
             <ChevronRight className="h-4 w-4" />
@@ -116,7 +122,7 @@ export default function CalendarView({
           <button
             type="button"
             onClick={onGoToday}
-            className="ms-1 inline-flex h-10 items-center justify-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="ms-1 inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-neutral-200 bg-white px-3.5 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:h-10 sm:px-4"
             dir={lang === 'fa' ? 'rtl' : 'ltr'}
           >
             {t.today}
@@ -124,7 +130,7 @@ export default function CalendarView({
         </div>
       </div>
 
-      {/* Gregorian Calendar Grid (always LTR so Sunday..Saturday and dates align naturally) */}
+      {/* Gregorian Calendar Grid (compact touch grid on mobile, spacious preview grid on desktop) */}
       <div
         className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900"
         dir="ltr"
@@ -133,9 +139,10 @@ export default function CalendarView({
           {GREGORIAN_WEEKDAYS.map((weekday) => (
             <div
               key={weekday}
-              className="font-latin py-2.5 text-center text-xs font-medium text-neutral-500 dark:text-slate-400"
+              className="font-latin py-2.5 text-center text-[11px] font-medium text-neutral-500 dark:text-slate-400 sm:text-xs"
             >
-              {weekday}
+              <span className="sm:hidden">{weekday.slice(0, 2)}</span>
+              <span className="hidden sm:inline">{weekday}</span>
             </div>
           ))}
         </div>
@@ -154,17 +161,19 @@ export default function CalendarView({
                 key={cell.dateKey}
                 type="button"
                 onClick={() => onSelectDay(cell.dateKey)}
-                className={`group flex min-h-[118px] flex-col p-2.5 text-left transition-colors focus-visible:z-10 sm:min-h-[136px] ${
+                className={`group flex min-h-[54px] flex-col items-center justify-center p-1.5 text-center transition-colors focus-visible:z-10 sm:min-h-[136px] sm:items-stretch sm:justify-start sm:p-2.5 sm:text-left ${
                   isLastCol ? '' : 'border-r border-neutral-200 dark:border-slate-800'
                 } ${isLastRow ? '' : 'border-b border-neutral-200 dark:border-slate-800'} ${
                   cell.isCurrentMonth
-                    ? 'bg-white hover:bg-neutral-50/90 dark:bg-slate-900 dark:hover:bg-slate-800/75'
+                    ? entry
+                      ? 'bg-red-50/45 hover:bg-red-50/80 dark:bg-red-950/20 dark:hover:bg-red-950/35 sm:bg-white sm:hover:bg-neutral-50/90 sm:dark:bg-slate-900 sm:dark:hover:bg-slate-800/75'
+                      : 'bg-white hover:bg-neutral-50/90 dark:bg-slate-900 dark:hover:bg-slate-800/75'
                     : 'bg-neutral-50/60 hover:bg-neutral-100/70 dark:bg-slate-950/45 dark:hover:bg-slate-800/50'
                 }`}
               >
-                <div className="flex w-full items-center justify-between">
+                <div className="flex w-full items-center justify-center sm:justify-between">
                   <span
-                    className={`font-latin inline-flex h-7 min-w-7 items-center justify-center rounded-md px-1.5 text-xs font-semibold tabular-nums ${
+                    className={`font-latin inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-xs font-semibold tabular-nums sm:h-7 sm:min-w-7 ${
                       cell.isToday
                         ? 'bg-red-600 text-white'
                         : cell.isCurrentMonth
@@ -176,15 +185,24 @@ export default function CalendarView({
                   </span>
 
                   {!entry && (
-                    <span className="inline-flex h-6 w-6 items-center justify-center rounded text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 dark:text-slate-500">
+                    <span className="hidden h-6 w-6 items-center justify-center rounded text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 dark:text-slate-500 sm:inline-flex">
                       <Plus className="h-3.5 w-3.5" />
                     </span>
                   )}
                 </div>
 
+                {/* Mobile compact marker (indicator bar when day has saved content) */}
+                {entry && (
+                  <span
+                    className="mt-1 h-1.5 w-1.5 rounded-full bg-red-600 dark:bg-red-500 sm:hidden"
+                    aria-hidden="true"
+                  />
+                )}
+
+                {/* Desktop rich preview inside cell */}
                 {entry ? (
                   <div
-                    className="mt-2 flex w-full flex-1 flex-col gap-1.5"
+                    className="mt-2 hidden w-full flex-1 flex-col gap-1.5 sm:flex"
                     dir={lang === 'fa' ? 'rtl' : 'ltr'}
                   >
                     {entry.thumbnailDataUrl && (
@@ -211,7 +229,10 @@ export default function CalendarView({
                     )}
                   </div>
                 ) : (
-                  <div className="mt-auto pt-2 text-start" dir={lang === 'fa' ? 'rtl' : 'ltr'}>
+                  <div
+                    className="mt-auto hidden pt-2 text-start sm:block"
+                    dir={lang === 'fa' ? 'rtl' : 'ltr'}
+                  >
                     <span className="text-[11px] text-neutral-400 opacity-0 transition-opacity group-hover:opacity-100 dark:text-slate-500">
                       {t.addContent}
                     </span>
@@ -221,6 +242,74 @@ export default function CalendarView({
             );
           })}
         </div>
+      </div>
+
+      {/* Mobile Agenda List (easy thumb scrolling with full thumbnails & readable titles) */}
+      <div className="space-y-3 sm:hidden">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-sm font-semibold text-neutral-900 dark:text-slate-100">
+            {t.scheduledThisMonth}
+          </h2>
+          <span className="text-xs text-neutral-500 tabular-nums dark:text-slate-400">
+            {monthEntryCount}
+          </span>
+        </div>
+
+        {monthEntries.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-neutral-300 bg-white px-4 py-6 text-center text-sm text-neutral-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+            {t.tapDayToAdd}
+          </p>
+        ) : (
+          <div className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+            {monthEntries.map(({ dateKey, entry }) => {
+              const hasScript = Boolean(entry.scriptFileName || entry.scriptTextContent);
+              return (
+                <button
+                  key={dateKey}
+                  type="button"
+                  onClick={() => onSelectDay(dateKey)}
+                  className="flex w-full items-center gap-3.5 p-3.5 text-start transition-colors hover:bg-neutral-50 dark:hover:bg-slate-800/70"
+                >
+                  <div className="aspect-video w-24 shrink-0 overflow-hidden rounded-lg border border-neutral-200 bg-neutral-100 dark:border-slate-700 dark:bg-slate-800">
+                    {entry.thumbnailDataUrl ? (
+                      <img
+                        src={entry.thumbnailDataUrl}
+                        alt={entry.title || dateKey}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-neutral-400 dark:text-slate-500">
+                        <Film className="h-4 w-4" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p
+                      className="font-latin text-xs font-medium text-neutral-500 tabular-nums dark:text-slate-400"
+                      dir="ltr"
+                    >
+                      {formatGregorianLong(dateKey)}
+                    </p>
+                    <p
+                      className="line-clamp-2 text-sm font-medium leading-5 text-neutral-900 dark:text-slate-100"
+                      dir="auto"
+                    >
+                      {entry.title.trim() || t.untitled}
+                    </p>
+                    {hasScript && (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-neutral-500 dark:text-slate-400">
+                        <FileText className="h-3 w-3 shrink-0" />
+                        {t.scriptAttached}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );
