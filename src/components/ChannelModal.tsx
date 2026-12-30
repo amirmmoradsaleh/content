@@ -139,7 +139,7 @@ export default function ChannelModal({
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
                   className="hidden"
                   onChange={(e) => {
                     void handleLogoSelect(e.target.files?.[0]);

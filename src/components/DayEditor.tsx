@@ -486,7 +486,7 @@ export default function DayEditor({
         <input
           ref={thumbInputRef}
           type="file"
-          accept="image/*"
+          accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
           className="hidden"
           onChange={(e) => {
             void handleThumbnailUpload(e.target.files?.[0]);

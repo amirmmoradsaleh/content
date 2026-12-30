@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Moon, Plus, Sun } from 'lucide-react';
 import type { AppView, CalendarEntry, Channel } from './types';
 import {
+  createChannel,
   deleteChannelAndEntries,
   deleteEntry,
   getAllChannels,
   getEntriesForChannel,
-  saveChannel,
+  migrateLegacyIndexedDbIfNeeded,
   saveEntry,
+  updateChannel,
 } from './lib/storage';
 import { TRANSLATIONS, type Language } from './lib/i18n';
 import ChannelHome from './components/ChannelHome';
@@ -98,20 +100,22 @@ export default function App() {
     setChannels(list);
 
     const counts: Record<string, number> = {};
-    await Promise.all(
-      list.map(async (channel) => {
-        const channelEntries = await getEntriesForChannel(channel.id);
-        counts[channel.id] = channelEntries.length;
-      })
-    );
+    for (const channel of list) {
+      counts[channel.id] = channel.entryCount;
+    }
     setEntryCounts(counts);
+    return list;
   }, []);
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        await refreshChannelsAndCounts();
+        const list = await refreshChannelsAndCounts();
+        const migrated = await migrateLegacyIndexedDbIfNeeded(list);
+        if (migrated && active) {
+          await refreshChannelsAndCounts();
+        }
       } catch {
         if (active) {
           setStorageError(TRANSLATIONS[readInitialLanguage()].storageAccessError);
@@ -168,17 +172,18 @@ export default function App() {
     name: string;
     logoDataUrl: string | null;
   }) => {
-    const timestamp = Date.now();
     const existing = payload.id ? channels.find((c) => c.id === payload.id) : null;
-    const channel: Channel = {
-      id: existing?.id ?? crypto.randomUUID(),
-      name: payload.name,
-      logoDataUrl: payload.logoDataUrl,
-      createdAt: existing?.createdAt ?? timestamp,
-      updatedAt: timestamp,
-    };
-
-    await saveChannel(channel);
+    if (existing) {
+      await updateChannel(existing.id, {
+        name: payload.name,
+        logoDataUrl: payload.logoDataUrl,
+      });
+    } else {
+      await createChannel({
+        name: payload.name,
+        logoDataUrl: payload.logoDataUrl,
+      });
+    }
     await refreshChannelsAndCounts();
     showToast(existing ? t.channelUpdatedToast : t.channelCreatedToast);
   };
