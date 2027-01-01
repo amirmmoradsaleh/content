@@ -8,9 +8,11 @@ import {
   getAllChannels,
   getEntriesForChannel,
   migrateLegacyIndexedDbIfNeeded,
+  moveEntry,
   saveEntry,
   updateChannel,
 } from './lib/storage';
+import { parseDateKey } from './lib/date';
 import { TRANSLATIONS, type Language } from './lib/i18n';
 import ChannelHome from './components/ChannelHome';
 import ChannelModal from './components/ChannelModal';
@@ -229,13 +231,68 @@ export default function App() {
     setCalMonth(today.getMonth());
   };
 
-  const handleSaveEntry = async (entry: CalendarEntry) => {
+  const handleSaveEntry = async (
+    entry: CalendarEntry,
+    options?: { fromDateKey?: string; swap?: boolean }
+  ) => {
+    let swapped = false;
+    if (options?.fromDateKey && options.fromDateKey !== entry.dateKey) {
+      const fromExists = entries.some((item) => item.dateKey === options.fromDateKey);
+      const targetExists = entries.some((item) => item.dateKey === entry.dateKey);
+      if (fromExists) {
+        const moveResult = await moveEntry(
+          entry.channelId,
+          options.fromDateKey,
+          entry.dateKey,
+          Boolean(options.swap)
+        );
+        swapped = moveResult.swapped;
+      } else if (targetExists) {
+        if (!options.swap) {
+          throw new Error('Target date already has content.');
+        }
+        await moveEntry(entry.channelId, entry.dateKey, options.fromDateKey, false);
+        swapped = true;
+      }
+    }
+
     await saveEntry(entry);
     const updatedList = await getEntriesForChannel(entry.channelId);
     setEntries(updatedList);
     setEntryCounts((prev) => ({ ...prev, [entry.channelId]: updatedList.length }));
+
+    const target = parseDateKey(entry.dateKey);
+    setCalYear(target.year);
+    setCalMonth(target.month);
     setView({ kind: 'calendar', channelId: entry.channelId });
-    showToast(t.entrySavedToast);
+
+    if (options?.fromDateKey && options.fromDateKey !== entry.dateKey) {
+      showToast(
+        swapped
+          ? t.entrySwappedToast(options.fromDateKey, entry.dateKey)
+          : t.entryMovedToast(entry.dateKey)
+      );
+    } else {
+      showToast(t.entrySavedToast);
+    }
+  };
+
+  const handleMoveEntry = async (fromDateKey: string, targetDateKey: string) => {
+    if (!activeChannelId || fromDateKey === targetDateKey) return;
+    try {
+      const result = await moveEntry(activeChannelId, fromDateKey, targetDateKey, true);
+      const updatedList = await getEntriesForChannel(activeChannelId);
+      setEntries(updatedList);
+      setEntryCounts((prev) => ({ ...prev, [activeChannelId]: updatedList.length }));
+      showToast(
+        result.swapped
+          ? t.entrySwappedToast(fromDateKey, targetDateKey)
+          : t.entryMovedToast(targetDateKey)
+      );
+    } catch (err) {
+      const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
+      showToast(`${t.entryMoveFailedToast}${detail}`);
+    }
   };
 
   const handleDeleteEntry = async (dateKey: string) => {
@@ -267,9 +324,7 @@ export default function App() {
               onClick={() => setView({ kind: 'home' })}
               className="block min-w-0 max-w-full truncate whitespace-nowrap text-start text-sm font-bold tracking-tight text-neutral-900 transition-colors hover:text-red-600 dark:text-slate-100 dark:hover:text-red-400 sm:shrink-0 sm:text-base"
             >
-              <span className="sm:hidden">
-                {lang === 'fa' ? 'تقویم یوتیوب' : 'YT Calendar'}
-              </span>
+              <span className="sm:hidden">MoBros</span>
               <span className="hidden sm:inline">{t.appTitle}</span>
             </button>
 
@@ -389,6 +444,7 @@ export default function App() {
             onSelectDay={(dateKey) =>
               setView({ kind: 'editor', channelId: activeChannel.id, dateKey })
             }
+            onMoveEntry={handleMoveEntry}
           />
         )}
 
@@ -397,6 +453,7 @@ export default function App() {
             channel={activeChannel}
             dateKey={view.dateKey}
             initialEntry={editingEntry}
+            occupiedDateKeys={entries.map((item) => item.dateKey)}
             lang={lang}
             t={t}
             onBack={() => setView({ kind: 'calendar', channelId: activeChannel.id })}

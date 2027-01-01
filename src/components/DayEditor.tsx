@@ -27,10 +27,14 @@ interface DayEditorProps {
   channel: Channel;
   dateKey: string;
   initialEntry: CalendarEntry | null;
+  occupiedDateKeys: string[];
   lang: Language;
   t: Translations;
   onBack: () => void;
-  onSave: (entry: CalendarEntry) => Promise<void>;
+  onSave: (
+    entry: CalendarEntry,
+    options?: { fromDateKey?: string; swap?: boolean }
+  ) => Promise<void>;
   onDelete: (dateKey: string) => Promise<void>;
   onNotify: (message: string) => void;
 }
@@ -49,6 +53,7 @@ export default function DayEditor({
   channel,
   dateKey,
   initialEntry,
+  occupiedDateKeys,
   lang,
   t,
   onBack,
@@ -56,6 +61,8 @@ export default function DayEditor({
   onDelete,
   onNotify,
 }: DayEditorProps) {
+  const [selectedDateKey, setSelectedDateKey] = useState(dateKey);
+  const [confirmSwap, setConfirmSwap] = useState(false);
   const [scriptFileName, setScriptFileName] = useState<string | null>(
     initialEntry?.scriptFileName ?? null
   );
@@ -97,6 +104,8 @@ export default function DayEditor({
   const thumbInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    setSelectedDateKey(dateKey);
+    setConfirmSwap(false);
     setScriptFileName(initialEntry?.scriptFileName ?? null);
     setScriptFileType(initialEntry?.scriptFileType ?? null);
     setScriptFileSize(initialEntry?.scriptFileSize ?? null);
@@ -255,9 +264,13 @@ export default function DayEditor({
     setTags((prev) => prev.filter((item) => item !== tagToRemove));
   };
 
-  const handleSave = async (e?: React.FormEvent) => {
-    e?.preventDefault();
+  const executeSave = async (swapConfirmed: boolean) => {
     setError(null);
+
+    if (!selectedDateKey) {
+      setError(t.entrySaveError);
+      return;
+    }
 
     const mergedTags = [...tags];
     if (tagInput.trim()) {
@@ -289,31 +302,50 @@ export default function DayEditor({
       return;
     }
 
+    const isMovingDate = selectedDateKey !== dateKey;
+    const targetOccupied = isMovingDate && occupiedDateKeys.includes(selectedDateKey);
+
+    if (targetOccupied && !swapConfirmed) {
+      setConfirmSwap(true);
+      return;
+    }
+
+    setConfirmSwap(false);
     setSaving(true);
     try {
-      await onSave({
-        id: makeEntryId(channel.id, dateKey),
-        channelId: channel.id,
-        dateKey,
-        scriptFileName,
-        scriptFileType,
-        scriptFileSize,
-        scriptTextContent,
-        scriptDataUrl,
-        thumbnailDataUrl,
-        thumbnailFileName,
-        title: primaryTitle,
-        titles: cleanedTitles,
-        description: description.trim(),
-        tags: mergedTags,
-        updatedAt: Date.now(),
-      });
+      await onSave(
+        {
+          id: makeEntryId(channel.id, selectedDateKey),
+          channelId: channel.id,
+          dateKey: selectedDateKey,
+          scriptFileName,
+          scriptFileType,
+          scriptFileSize,
+          scriptTextContent,
+          scriptDataUrl,
+          thumbnailDataUrl,
+          thumbnailFileName,
+          title: primaryTitle,
+          titles: cleanedTitles,
+          description: description.trim(),
+          tags: mergedTags,
+          updatedAt: Date.now(),
+        },
+        isMovingDate && (initialEntry || targetOccupied)
+          ? { fromDateKey: dateKey, swap: swapConfirmed }
+          : undefined
+      );
     } catch (err) {
       const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
       setError(`${t.entrySaveError}${detail}`);
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    await executeSave(false);
   };
 
   const handleDelete = async () => {
@@ -348,7 +380,7 @@ export default function DayEditor({
               className="font-latin text-lg font-semibold text-neutral-900 tabular-nums dark:text-slate-100"
               dir="ltr"
             >
-              {formatGregorianLong(dateKey)}
+              {formatGregorianLong(selectedDateKey)}
             </h1>
             <p className="text-xs text-neutral-500 dark:text-slate-400" dir="auto">
               {channel.name}
@@ -385,6 +417,60 @@ export default function DayEditor({
           </button>
         </div>
       </div>
+
+      {/* Editable Publish Date */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <label
+          htmlFor="entry-date-input"
+          className="text-sm font-medium text-neutral-900 dark:text-slate-100"
+        >
+          {t.dateLabel}
+        </label>
+        <input
+          id="entry-date-input"
+          type="date"
+          value={selectedDateKey}
+          onChange={(e) => {
+            if (e.target.value) {
+              setSelectedDateKey(e.target.value);
+              setConfirmSwap(false);
+            }
+          }}
+          dir="ltr"
+          className="font-latin h-10 rounded-lg border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-900 tabular-nums transition-colors focus:border-red-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-red-500"
+        />
+      </div>
+
+      {confirmSwap && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/40"
+          role="alert"
+        >
+          <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
+            {t.swapDateConfirm(selectedDateKey)}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmSwap(false);
+                setSelectedDateKey(dateKey);
+              }}
+              className="h-9 rounded-lg px-3 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void executeSave(true)}
+              className="h-9 rounded-lg bg-red-600 px-3.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
+            >
+              {t.swapAndSave}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Attached Script File Summary */}
       {scriptFileName && (

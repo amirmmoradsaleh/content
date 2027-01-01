@@ -146,6 +146,12 @@ const stmtDeleteEntry = db.prepare(`
   DELETE FROM entries WHERE channel_id = ? AND date_key = ?
 `);
 
+const stmtMoveEntryDate = db.prepare(`
+  UPDATE entries
+  SET id = ?, date_key = ?, updated_at = ?
+  WHERE id = ?
+`);
+
 // ---------------------------------------------------------------------------
 // Validation & Safe File Handling Helpers
 // ---------------------------------------------------------------------------
@@ -763,6 +769,74 @@ app.delete('/api/channels/:channelId/entries/:dateKey', (req: Request, res: Resp
   } catch (err) {
     console.error('DELETE /api/channels/:channelId/entries/:dateKey error:', err);
     res.status(500).json({ error: 'Failed to delete entry.' });
+  }
+});
+
+const moveOrSwapEntryTx = db.transaction(
+  (channelId: string, fromDateKey: string, targetDateKey: string, swap: boolean) => {
+    const source = stmtGetEntry.get(channelId, fromDateKey) as EntryRow | undefined;
+    if (!source) {
+      return { status: 404 as const, error: 'Source entry not found.' };
+    }
+
+    const target = stmtGetEntry.get(channelId, targetDateKey) as EntryRow | undefined;
+    const now = Date.now();
+
+    if (!target) {
+      stmtMoveEntryDate.run(`${channelId}__${targetDateKey}`, targetDateKey, now, source.id);
+      return { status: 200 as const, swapped: false };
+    }
+
+    if (!swap) {
+      return { status: 409 as const, error: 'Target date already has content.' };
+    }
+
+    const tempToken = `__swap__${crypto.randomUUID()}`;
+    stmtMoveEntryDate.run(tempToken, tempToken, now, source.id);
+    stmtMoveEntryDate.run(`${channelId}__${fromDateKey}`, fromDateKey, now, target.id);
+    stmtMoveEntryDate.run(`${channelId}__${targetDateKey}`, targetDateKey, now, tempToken);
+    return { status: 200 as const, swapped: true };
+  }
+);
+
+app.post('/api/channels/:channelId/entries/:dateKey/move', (req: Request, res: Response) => {
+  try {
+    const channelId = String(req.params.channelId || '');
+    const fromDateKey = String(req.params.dateKey || '');
+    const body = req.body as Record<string, unknown>;
+    const targetDateKey = typeof body.targetDateKey === 'string' ? body.targetDateKey.trim() : '';
+    const swap = Boolean(body.swap);
+
+    if (!ID_PATTERN.test(channelId) || !isValidDateKey(fromDateKey) || !isValidDateKey(targetDateKey)) {
+      res.status(400).json({ error: 'Invalid channel ID or date key.' });
+      return;
+    }
+
+    if (fromDateKey === targetDateKey) {
+      const existing = stmtGetEntry.get(channelId, fromDateKey) as EntryRow | undefined;
+      if (!existing) {
+        res.status(404).json({ error: 'Source entry not found.' });
+        return;
+      }
+      res.json({ ok: true, swapped: false, entry: serializeEntry(existing) });
+      return;
+    }
+
+    const result = moveOrSwapEntryTx(channelId, fromDateKey, targetDateKey, swap);
+    if ('error' in result) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+
+    const moved = stmtGetEntry.get(channelId, targetDateKey) as EntryRow;
+    res.json({
+      ok: true,
+      swapped: result.swapped,
+      entry: serializeEntry(moved),
+    });
+  } catch (err) {
+    console.error('POST /api/channels/:channelId/entries/:dateKey/move error:', err);
+    res.status(500).json({ error: 'Failed to move entry.' });
   }
 });
 

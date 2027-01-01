@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FileText, Film, Plus } from 'lucide-react';
 import type { CalendarEntry, Channel } from '../types';
 import {
@@ -20,6 +20,7 @@ interface CalendarViewProps {
   onNextMonth: () => void;
   onGoToday: () => void;
   onSelectDay: (dateKey: string) => void;
+  onMoveEntry: (fromDateKey: string, targetDateKey: string) => Promise<void>;
 }
 
 export default function CalendarView({
@@ -33,8 +34,75 @@ export default function CalendarView({
   onNextMonth,
   onGoToday,
   onSelectDay,
+  onMoveEntry,
 }: CalendarViewProps) {
   const cells = useMemo(() => buildMonthGrid(year, month), [year, month]);
+  const [draggedDateKey, setDraggedDateKey] = useState<string | null>(null);
+  const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
+  const didDragRef = useRef(false);
+  const monthFlipTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (monthFlipTimerRef.current !== null) {
+        window.clearTimeout(monthFlipTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearMonthFlipTimer = () => {
+    if (monthFlipTimerRef.current !== null) {
+      window.clearTimeout(monthFlipTimerRef.current);
+      monthFlipTimerRef.current = null;
+    }
+  };
+
+  const scheduleMonthFlip = (direction: 'prev' | 'next') => {
+    if (!draggedDateKey || monthFlipTimerRef.current !== null) return;
+    monthFlipTimerRef.current = window.setTimeout(() => {
+      monthFlipTimerRef.current = null;
+      if (direction === 'prev') {
+        onPrevMonth();
+      } else {
+        onNextMonth();
+      }
+    }, 650);
+  };
+
+  const handleDragStart = (e: React.DragEvent, dateKey: string) => {
+    didDragRef.current = true;
+    setDraggedDateKey(dateKey);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dateKey);
+  };
+
+  const handleDragEnd = () => {
+    clearMonthFlipTimer();
+    setDraggedDateKey(null);
+    setDropTargetKey(null);
+    window.setTimeout(() => {
+      didDragRef.current = false;
+    }, 80);
+  };
+
+  const handleDragOverCell = (e: React.DragEvent, targetDateKey: string) => {
+    if (!draggedDateKey && !e.dataTransfer.types.includes('text/plain')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dropTargetKey !== targetDateKey) {
+      setDropTargetKey(targetDateKey);
+    }
+  };
+
+  const handleDropOnCell = (e: React.DragEvent, targetDateKey: string) => {
+    e.preventDefault();
+    clearMonthFlipTimer();
+    const fromDateKey = draggedDateKey || e.dataTransfer.getData('text/plain');
+    setDraggedDateKey(null);
+    setDropTargetKey(null);
+    if (!fromDateKey || fromDateKey === targetDateKey) return;
+    void onMoveEntry(fromDateKey, targetDateKey);
+  };
 
   const entryMap = useMemo(() => {
     const map = new Map<string, CalendarEntry>();
@@ -100,6 +168,12 @@ export default function CalendarView({
           <button
             type="button"
             onClick={onPrevMonth}
+            onDragOver={(e) => {
+              if (!draggedDateKey) return;
+              e.preventDefault();
+              scheduleMonthFlip('prev');
+            }}
+            onDragLeave={clearMonthFlipTimer}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:h-10 sm:w-10"
             aria-label={t.prevMonth}
           >
@@ -113,6 +187,12 @@ export default function CalendarView({
           <button
             type="button"
             onClick={onNextMonth}
+            onDragOver={(e) => {
+              if (!draggedDateKey) return;
+              e.preventDefault();
+              scheduleMonthFlip('next');
+            }}
+            onDragLeave={clearMonthFlipTimer}
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-neutral-200 bg-white text-neutral-700 transition-colors hover:bg-neutral-50 hover:text-neutral-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:h-10 sm:w-10"
             aria-label={t.nextMonth}
           >
@@ -130,7 +210,7 @@ export default function CalendarView({
         </div>
       </div>
 
-      {/* Gregorian Calendar Grid (compact touch grid on mobile, spacious preview grid on desktop) */}
+      {/* Gregorian Calendar Grid (supports drag-and-drop move/swap between any dates) */}
       <div
         className="overflow-hidden rounded-xl border border-neutral-200 bg-white dark:border-slate-800 dark:bg-slate-900"
         dir="ltr"
@@ -155,20 +235,48 @@ export default function CalendarView({
             const rowIndex = Math.floor(index / 7);
             const isLastRow = rowIndex === totalRows - 1;
             const hasScript = Boolean(entry?.scriptFileName || entry?.scriptTextContent);
+            const isDragged = draggedDateKey === cell.dateKey;
+            const isDropTarget =
+              dropTargetKey === cell.dateKey && draggedDateKey !== cell.dateKey;
 
             return (
-              <button
+              <div
                 key={cell.dateKey}
-                type="button"
-                onClick={() => onSelectDay(cell.dateKey)}
-                className={`group flex min-h-[54px] flex-col items-center justify-center p-1.5 text-center transition-colors focus-visible:z-10 sm:min-h-[136px] sm:items-stretch sm:justify-start sm:p-2.5 sm:text-left ${
-                  isLastCol ? '' : 'border-r border-neutral-200 dark:border-slate-800'
-                } ${isLastRow ? '' : 'border-b border-neutral-200 dark:border-slate-800'} ${
-                  cell.isCurrentMonth
-                    ? entry
-                      ? 'bg-red-50/45 hover:bg-red-50/80 dark:bg-red-950/20 dark:hover:bg-red-950/35 sm:bg-white sm:hover:bg-neutral-50/90 sm:dark:bg-slate-900 sm:dark:hover:bg-slate-800/75'
-                      : 'bg-white hover:bg-neutral-50/90 dark:bg-slate-900 dark:hover:bg-slate-800/75'
-                    : 'bg-neutral-50/60 hover:bg-neutral-100/70 dark:bg-slate-950/45 dark:hover:bg-slate-800/50'
+                role="button"
+                tabIndex={0}
+                draggable={Boolean(entry)}
+                onDragStart={(e) => {
+                  if (!entry) return;
+                  handleDragStart(e, cell.dateKey);
+                }}
+                onDragEnd={handleDragEnd}
+                onDragOver={(e) => handleDragOverCell(e, cell.dateKey)}
+                onDragLeave={() => {
+                  if (dropTargetKey === cell.dateKey) setDropTargetKey(null);
+                }}
+                onDrop={(e) => handleDropOnCell(e, cell.dateKey)}
+                onClick={() => {
+                  if (didDragRef.current) return;
+                  onSelectDay(cell.dateKey);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectDay(cell.dateKey);
+                  }
+                }}
+                className={`group flex min-h-[54px] flex-col items-center justify-center p-1.5 text-center transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600 sm:min-h-[136px] sm:items-stretch sm:justify-start sm:p-2.5 sm:text-left ${
+                  entry ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
+                } ${isDragged ? 'opacity-45' : ''} ${
+                  isDropTarget
+                    ? 'z-10 bg-red-50/80 ring-2 ring-inset ring-red-500 dark:bg-red-950/40 dark:ring-red-500'
+                    : cell.isCurrentMonth
+                      ? entry
+                        ? 'bg-red-50/45 hover:bg-red-50/80 dark:bg-red-950/20 dark:hover:bg-red-950/35 sm:bg-white sm:hover:bg-neutral-50/90 sm:dark:bg-slate-900 sm:dark:hover:bg-slate-800/75'
+                        : 'bg-white hover:bg-neutral-50/90 dark:bg-slate-900 dark:hover:bg-slate-800/75'
+                      : 'bg-neutral-50/60 hover:bg-neutral-100/70 dark:bg-slate-950/45 dark:hover:bg-slate-800/50'
+                } ${isLastCol ? '' : 'border-r border-neutral-200 dark:border-slate-800'} ${
+                  isLastRow ? '' : 'border-b border-neutral-200 dark:border-slate-800'
                 }`}
               >
                 <div className="flex w-full items-center justify-center sm:justify-between">
@@ -191,7 +299,7 @@ export default function CalendarView({
                   )}
                 </div>
 
-                {/* Mobile compact marker (indicator bar when day has saved content) */}
+                {/* Mobile compact marker */}
                 {entry && (
                   <span
                     className="mt-1 h-1.5 w-1.5 rounded-full bg-red-600 dark:bg-red-500 sm:hidden"
@@ -210,6 +318,7 @@ export default function CalendarView({
                         <img
                           src={entry.thumbnailDataUrl}
                           alt={entry.title || cell.dateKey}
+                          draggable={false}
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-cover"
                         />
@@ -238,13 +347,13 @@ export default function CalendarView({
                     </span>
                   </div>
                 )}
-              </button>
+              </div>
             );
           })}
         </div>
       </div>
 
-      {/* Mobile Agenda List (easy thumb scrolling with full thumbnails & readable titles) */}
+      {/* Mobile Agenda List */}
       <div className="space-y-3 sm:hidden">
         <div className="flex items-center justify-between px-0.5">
           <h2 className="text-sm font-semibold text-neutral-900 dark:text-slate-100">

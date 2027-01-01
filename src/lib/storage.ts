@@ -122,6 +122,23 @@ export async function deleteEntry(channelId: string, dateKey: string): Promise<v
   );
 }
 
+export async function moveEntry(
+  channelId: string,
+  fromDateKey: string,
+  targetDateKey: string,
+  swap: boolean
+): Promise<{ ok: true; swapped: boolean; entry: CalendarEntry }> {
+  return apiRequest<{ ok: true; swapped: boolean; entry: CalendarEntry }>(
+    `/api/channels/${encodeURIComponent(channelId)}/entries/${encodeURIComponent(
+      fromDateKey
+    )}/move`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ targetDateKey, swap }),
+    }
+  );
+}
+
 // ---------------------------------------------------------------------------
 // One-time read-only migration from legacy browser IndexedDB -> SQLite server
 // ---------------------------------------------------------------------------

@@ -99,18 +99,24 @@ export interface Translations {
   entryDeleteError: string;
   deleteEntryConfirm: string;
   deleteEntryButton: string;
+  dateLabel: string;
+  swapDateConfirm: (targetDate: string) => string;
+  swapAndSave: string;
   // Toasts
   channelUpdatedToast: string;
   channelCreatedToast: string;
   channelDeletedToast: string;
   entrySavedToast: string;
   entryDeletedToast: string;
+  entryMovedToast: (targetDate: string) => string;
+  entrySwappedToast: (fromDate: string, targetDate: string) => string;
+  entryMoveFailedToast: string;
   copyFailedToast: string;
 }
 
 export const TRANSLATIONS: Record<Language, Translations> = {
   en: {
-    appTitle: 'YouTube Content Calendar',
+    appTitle: 'MoBros Gostar Pars',
     breadcrumbAria: 'Breadcrumb',
     newChannel: 'New Channel',
     allChannels: 'All Channels',
@@ -206,15 +212,21 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     entryDeleteError: 'Failed to delete this day’s content.',
     deleteEntryConfirm: 'Delete content for this day?',
     deleteEntryButton: 'Delete Entry',
+    dateLabel: 'Publish Date',
+    swapDateConfirm: (targetDate) => `${targetDate} already has content. Swap the two dates?`,
+    swapAndSave: 'Swap & Save',
     channelUpdatedToast: 'Channel updated.',
     channelCreatedToast: 'Channel created.',
     channelDeletedToast: 'Channel deleted.',
     entrySavedToast: 'Entry saved.',
     entryDeletedToast: 'Entry deleted.',
+    entryMovedToast: (targetDate) => `Moved to ${targetDate}.`,
+    entrySwappedToast: (fromDate, targetDate) => `Swapped ${fromDate} and ${targetDate}.`,
+    entryMoveFailedToast: 'Could not move entry.',
     copyFailedToast: 'Could not copy to clipboard.',
   },
   fa: {
-    appTitle: 'تقویم محتوای یوتیوب',
+    appTitle: 'MoBros Gostar Pars',
     breadcrumbAria: 'مسیر',
     newChannel: 'کانال جدید',
     allChannels: 'همه کانال‌ها',
@@ -310,11 +322,19 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     entryDeleteError: 'حذف محتوا ناموفق بود.',
     deleteEntryConfirm: 'محتوای این روز حذف شود؟',
     deleteEntryButton: 'حذف محتوای این روز',
+    dateLabel: 'تاریخ انتشار',
+    swapDateConfirm: (targetDate) =>
+      `در تاریخ ${targetDate} محتوا وجود دارد. جای دو تاریخ عوض شود؟`,
+    swapAndSave: 'جابه‌جایی و ذخیره',
     channelUpdatedToast: 'تغییرات کانال ذخیره شد.',
     channelCreatedToast: 'کانال جدید ساخته شد.',
     channelDeletedToast: 'کانال حذف شد.',
     entrySavedToast: 'محتوای این روز ذخیره شد.',
     entryDeletedToast: 'محتوای این روز حذف شد.',
+    entryMovedToast: (targetDate) => `به تاریخ ${targetDate} منتقل شد.`,
+    entrySwappedToast: (fromDate, targetDate) =>
+      `محتوای ${fromDate} و ${targetDate} جابه‌جا شد.`,
+    entryMoveFailedToast: 'جابه‌جایی تاریخ انجام نشد.',
     copyFailedToast: 'کپی در حافظه انجام نشد.',
   },
 };
