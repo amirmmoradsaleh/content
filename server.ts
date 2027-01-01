@@ -874,9 +874,28 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir));
+    const indexHtmlPath = path.resolve(distDir, 'index.html');
+    if (!fs.existsSync(indexHtmlPath)) {
+      console.error(`Production build missing at ${indexHtmlPath}. Run "npm run build" first.`);
+    }
+    app.use(
+      '/assets',
+      express.static(path.resolve(distDir, 'assets'), {
+        immutable: true,
+        maxAge: '1y',
+      })
+    );
+    app.use('/assets', (_req: Request, res: Response) => {
+      res.status(404).type('text/plain').send('Asset not found.');
+    });
+    app.use(
+      express.static(distDir, {
+        index: false,
+      })
+    );
     app.get('*', (_req: Request, res: Response) => {
-      res.sendFile(path.resolve(distDir, 'index.html'));
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.sendFile(indexHtmlPath);
     });
   }
 
